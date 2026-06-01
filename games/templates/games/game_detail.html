@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block title %}{{ game.title }}{% endblock %}
+{% block content %}
+<div class="row g-4 align-items-start">
+  <div class="col-lg-4">
+    <div class="card overflow-hidden sticky-lg-top side-card">
+      {% if game.image %}
+        <img src="{{ game.image.url }}" class="detail-thumb" alt="{{ game.title }}">
+      {% else %}
+        <div class="detail-thumb placeholder-thumb d-flex align-items-center justify-content-center">No Image</div>
+      {% endif %}
+      <div class="card-body p-4">
+        <span class="badge badge-genre mb-3">{{ game.get_genre_display }}</span>
+        <h1 class="h2 page-title mb-2">{{ game.title }}</h1>
+        <p class="text-muted mb-3">{{ game.get_platform_display }} · {{ game.version|default:'버전 미정' }}</p>
+        <p class="content-block">{{ game.description|linebreaksbr }}</p>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+          <span class="stat-pill">⭐ 평점 {{ game.average_rating }}/5</span>
+          <span class="stat-pill">피드백 {{ game.feedback_count }}</span>
+          <span class="stat-pill">버그 {{ game.bug_count }}</span>
+        </div>
+        {% if game.play_url %}
+          <a class="btn btn-outline-secondary w-100 mb-2" href="{{ game.play_url }}" target="_blank" rel="noopener">플레이/다운로드 링크</a>
+        {% endif %}
+        {% if user == game.developer %}
+          <div class="d-grid gap-2 mt-3">
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'games:game_modify' game.id %}">게임 수정</a>
+            <a class="btn btn-sm btn-outline-danger" href="{% url 'games:game_delete' game.id %}">게임 삭제</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    {% if is_game_owner and developer_stats %}
+      <section class="glass-card p-4 mb-4 developer-dashboard">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+          <div>
+            <div class="kicker mb-1">Developer Dashboard</div>
+            <h2 class="section-title h4 mb-1">내 게임 통계</h2>
+            <p class="text-muted small mb-0">등록한 게임의 피드백 처리 현황과 리뷰 반응을 한눈에 확인합니다.</p>
+          </div>
+          <a class="btn btn-outline-primary btn-sm" href="{% url 'games:patch_note_create' game.id %}">패치노트 작성</a>
+        </div>
+        <div class="stat-grid developer-stat-grid">
+          <div class="stat-card"><div class="stat-icon">💬</div><div><strong>{{ developer_stats.total_feedbacks }}</strong><span>전체 피드백</span></div></div>
+          <div class="stat-card"><div class="stat-icon">⏳</div><div><strong>{{ developer_stats.open_feedbacks }}</strong><span>미처리 피드백</span></div></div>
+          <div class="stat-card"><div class="stat-icon">🐞</div><div><strong>{{ developer_stats.bug_feedbacks }}</strong><span>버그 제보</span></div></div>
+          <div class="stat-card"><div class="stat-icon">🔥</div><div><strong>{{ developer_stats.high_priority }}</strong><span>높음/치명적</span></div></div>
+          <div class="stat-card"><div class="stat-icon">🛠</div><div><strong>{{ developer_stats.planned_feedbacks }}</strong><span>수정 예정</span></div></div>
+          <div class="stat-card"><div class="stat-icon">✅</div><div><strong>{{ developer_stats.fixed_feedbacks }}</strong><span>수정 완료</span></div></div>
+          <div class="stat-card"><div class="stat-icon">⭐</div><div><strong>{{ developer_stats.average_rating }}/5</strong><span>평균 평점</span></div></div>
+          <div class="stat-card"><div class="stat-icon">📝</div><div><strong>{{ developer_stats.patch_notes }}</strong><span>패치노트</span></div></div>
+        </div>
+      </section>
+    {% endif %}
+
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+      <div>
+        <div class="kicker mb-1">Feedback Board</div>
+        <h2 class="section-title h3 mb-1">피드백</h2>
+        <p class="text-muted small mb-0">버그, 밸런스, 스토리, UI/UX, 조작감 피드백을 모아서 관리합니다.</p>
+      </div>
+      <div class="d-flex gap-2">
+        {% if user.is_authenticated %}
+          <a class="btn btn-primary" href="{% url 'games:feedback_create' game.id %}">피드백 작성</a>
+        {% else %}
+          <a class="btn btn-primary" href="{% url 'common:login' %}?next={{ request.path }}">로그인 후 작성</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <form class="glass-card feedback-filter p-3 mb-3" method="get">
+      <div class="feedback-filter-row">
+        <div>
+          <select name="category" class="form-select">
+            <option value="">전체 유형</option>
+            {% for value,label in categories %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <select name="status" class="form-select">
+            <option value="">전체 상태</option>
+            {% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <select name="sort" class="form-select">
+            <option value="latest" {% if sort == 'latest' %}selected{% endif %}>최신순</option>
+            <option value="votes" {% if sort == 'votes' %}selected{% endif %}>공감순</option>
+            <option value="severity" {% if sort == 'severity' %}selected{% endif %}>심각도순</option>
+          </select>
+        </div>
+        <div class="d-grid"><button class="btn btn-dark filter-submit">적용</button></div>
+      </div>
+    </form>
+
+    <div class="list-group mb-4">
+      {% for feedback in feedback_list %}
+        <a id="feedback-{{ feedback.id }}" class="list-group-item list-group-item-action feedback-item" href="{% url 'games:feedback_detail' feedback.id %}">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="badge badge-category-{{ feedback.category }}">{{ feedback.get_category_display }}</span>
+                <span class="badge badge-severity-{{ feedback.severity }}">{{ feedback.get_severity_display }}</span>
+              </div>
+              <strong class="text-white">{{ feedback.title }}</strong>
+              <p class="small text-muted mb-0 mt-1">{{ feedback.author.username }} · {{ feedback.created_at|date:'Y-m-d H:i' }}</p>
+            </div>
+            <div class="feedback-side-badges d-flex align-items-start justify-content-end gap-2 flex-shrink-0">
+              <span class="badge badge-status-{{ feedback.status }}">{{ feedback.get_status_display }}</span>
+              <span class="badge vote-pill rounded-pill">공감 {{ feedback.vote_count }}</span>
+            </div>
+          </div>
+        </a>
+      {% empty %}
+        <div class="list-group-item text-center text-muted py-5">아직 피드백이 없습니다.</div>
+      {% endfor %}
+    </div>
+    {% include 'games/pagination.html' with page_obj=page_obj %}
+
+    <div id="patch-notes" class="d-flex align-items-center justify-content-between gap-3 mt-5 mb-3">
+      <div>
+        <div class="kicker mb-1">Patch Notes</div>
+        <h2 class="section-title h4 mb-0">패치노트</h2>
+      </div>
+      {% if is_game_owner %}
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'games:patch_note_create' game.id %}">패치노트 작성</a>
+      {% endif %}
+    </div>
+    <div class="activity-list mb-4">
+      {% for note in patch_notes %}
+        <article class="activity-item patch-note-card clickable-card" role="link" tabindex="0" data-href="{% url 'games:patch_note_detail' note.id %}" id="patch-note-{{ note.id }}">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+            <div>
+              <span class="badge badge-version mb-2">{{ note.version }}</span>
+              <h3 class="h5 text-white mb-1">{{ note.title }}</h3>
+              <p class="small text-muted mb-0">{{ note.author.username }} · {{ note.created_at|date:'Y-m-d H:i' }}</p>
+            </div>
+            <div class="patch-note-actions d-flex flex-wrap gap-2 align-items-start" onclick="event.stopPropagation()">
+              {% if note.image %}<span class="badge badge-soft">이미지 있음</span>{% endif %}
+              {% if note.video %}<span class="badge badge-soft">영상 있음</span>{% endif %}
+              {% if is_game_owner %}
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'games:patch_note_modify' note.id %}">수정</a>
+                <a class="btn btn-sm btn-outline-danger" href="{% url 'games:patch_note_delete' note.id %}">삭제</a>
+              {% endif %}
+            </div>
+          </div>
+          <p class="content-block mb-2 patch-note-summary">{{ note.content|striptags|truncatechars:180 }}</p>
+          <p class="small text-muted mb-0">카드를 눌러 전체 패치노트와 사진/영상을 확인하세요.</p>
+        </article>
+      {% empty %}
+        <div class="soft-panel p-4 text-muted">아직 등록된 패치노트가 없습니다.</div>
+      {% endfor %}
+    </div>
+
+    <div id="reviews" class="d-flex align-items-center justify-content-between gap-3 mt-5 mb-3">
+      <h2 class="section-title h4 mb-0">리뷰</h2>
+      {% if user.is_authenticated %}
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'games:review_create' game.id %}">리뷰 작성</a>
+      {% else %}
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'common:login' %}?next={{ request.path }}">로그인 후 리뷰 작성</a>
+      {% endif %}
+    </div>
+    <div class="row g-3">
+      {% for review in reviews %}
+        <div class="col-md-6" id="review-{{ review.id }}">
+          <div class="card h-100 review-card-target">
+            <div class="card-body p-4">
+              <div class="fw-bold text-warning mb-2">⭐ {{ review.rating }}/5</div>
+              <p class="mb-2 content-block">{{ review.content|default:'내용 없음'|linebreaksbr }}</p>
+              <div class="d-flex justify-content-between align-items-center gap-2 mt-3">
+                <p class="small text-muted mb-0">{{ review.author.username }} · {{ review.created_at|date:'Y-m-d' }}</p>
+                <div class="d-flex gap-2 ms-auto">
+                  {% if user == review.author %}
+                    <a class="btn btn-sm btn-outline-danger" href="{% url 'games:review_delete' review.id %}">삭제</a>
+                  {% endif %}
+                  {% if user.is_authenticated and user != review.author %}
+                    <a class="btn btn-sm btn-outline-warning" href="{% url 'games:report_create' 'review' review.id %}">신고</a>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <div class="col-12"><div class="soft-panel p-4 text-muted">아직 리뷰가 없습니다.</div></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

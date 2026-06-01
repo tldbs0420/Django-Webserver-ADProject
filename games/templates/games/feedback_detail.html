@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% load game_extras %}
+{% block title %}{{ feedback.title }}{% endblock %}
+{% block content %}
+<div class="row g-4 align-items-start">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-body p-4 p-md-5">
+        <div class="mb-4">
+          <a href="{% url 'games:game_detail' feedback.game.id %}" class="text-decoration-none">← {{ feedback.game.title }}</a>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <span class="badge badge-category-{{ feedback.category }}">{{ feedback.get_category_display }}</span>
+          <span class="badge badge-status-{{ feedback.status }}">{{ feedback.get_status_display }}</span>
+          <span class="badge badge-severity-{{ feedback.severity }}">{{ feedback.get_severity_display }}</span>
+          {% if feedback.version %}<span class="badge badge-version">{{ feedback.version }}</span>{% endif %}
+        </div>
+        <h1 class="page-title h2 mb-2">{{ feedback.title }}</h1>
+        <p class="text-muted small">작성자 {{ feedback.author.username }} · {{ feedback.created_at|date:'Y-m-d H:i' }}</p>
+        <hr class="my-4">
+        <h2 class="section-title h5">내용</h2>
+        <div class="content-block mb-4">{{ feedback.content|linebreaksbr }}</div>
+        {% if feedback.reproduce_steps %}
+          <h2 class="section-title h5 mt-4">재현 방법</h2>
+          <div class="soft-panel p-3 p-md-4 content-block">{{ feedback.reproduce_steps|linebreaksbr }}</div>
+        {% endif %}
+        {% if feedback.screenshot %}
+          <h2 class="section-title h5 mt-4">스크린샷</h2>
+          <img src="{{ feedback.screenshot.url }}" class="img-fluid media-preview" alt="screenshot">
+        {% endif %}
+        {% if feedback.video %}
+          <h2 class="section-title h5 mt-4">영상</h2>
+          <video class="w-100 media-preview" controls preload="metadata">
+            <source src="{{ feedback.video.url }}">
+            브라우저가 영상 재생을 지원하지 않습니다.
+          </video>
+          <a class="small d-inline-block mt-2" href="{{ feedback.video.url }}" target="_blank" rel="noopener">영상 파일 새 탭에서 열기</a>
+        {% endif %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
+          <div class="d-flex flex-wrap gap-2">
+            {% if user.is_authenticated %}
+              <form method="post" action="{% url 'games:feedback_vote' feedback.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">
+                  {% if feedback|has_voted:user %}공감 취소{% else %}중요 피드백 공감{% endif %} · {{ feedback.vote_count }}
+                </button>
+              </form>
+            {% else %}
+              <a class="btn btn-primary" href="{% url 'common:login' %}?next={{ request.path }}">로그인 후 공감</a>
+            {% endif %}
+            {% if user == feedback.author %}
+              <a class="btn btn-outline-secondary" href="{% url 'games:feedback_modify' feedback.id %}">수정</a>
+            {% endif %}
+            {% if user == feedback.author or user == feedback.game.developer %}
+              <a class="btn btn-outline-danger" href="{% url 'games:feedback_delete' feedback.id %}">삭제</a>
+            {% endif %}
+          </div>
+          {% if user.is_authenticated and user != feedback.author %}
+            <a class="btn btn-outline-warning ms-auto" href="{% url 'games:report_create' 'feedback' feedback.id %}">신고</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-body p-4 p-md-5">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+          <div>
+            <div class="kicker mb-2">Developer Reply</div>
+            <h2 class="section-title h4 mb-1">개발자 답변</h2>
+            <p class="text-muted small mb-0">게임 개발자가 피드백 확인 결과, 패치 계획, 이미지와 영상을 남기는 공간입니다.</p>
+          </div>
+          <span class="badge badge-status-fixed">개발자 전용</span>
+        </div>
+
+        {% for reply in developer_replies %}
+          <div class="developer-reply-box">
+            <div class="d-flex justify-content-between gap-3 align-items-start">
+              <div>
+                <strong class="text-white">{{ reply.author.username }}</strong>
+                <span class="badge badge-status-fixed ms-1">개발자 답변</span>
+                <span class="small text-muted">{{ reply.created_at|date:'Y-m-d H:i' }}</span>
+              </div>
+              {% if user == feedback.game.developer %}
+                <form method="post" action="{% url 'games:developer_reply_delete' reply.id %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-danger" onclick="return confirm('개발자 답변을 삭제할까요?')">삭제</button>
+                </form>
+              {% endif %}
+            </div>
+            <p class="mb-0 mt-3 content-block">{{ reply.content|linebreaksbr }}</p>
+            {% if reply.image %}
+              <img src="{{ reply.image.url }}" class="img-fluid media-preview mt-3" alt="developer reply image">
+            {% endif %}
+            {% if reply.video %}
+              <video class="w-100 media-preview mt-3" controls preload="metadata">
+                <source src="{{ reply.video.url }}">
+                브라우저가 영상 재생을 지원하지 않습니다.
+              </video>
+              <a class="small d-inline-block mt-2" href="{{ reply.video.url }}" target="_blank" rel="noopener">영상 파일 새 탭에서 열기</a>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="soft-panel p-3 text-muted small">아직 개발자 답변이 없습니다.</div>
+        {% endfor %}
+
+        {% if user == feedback.game.developer %}
+          <form class="mt-4 developer-reply-form" method="post" enctype="multipart/form-data" action="{% url 'games:developer_reply_create' feedback.id %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              {{ developer_reply_form.content.label_tag }}
+              {{ developer_reply_form.content }}
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                {{ developer_reply_form.image.label_tag }}
+                {{ developer_reply_form.image }}
+              </div>
+              <div class="col-md-6">
+                {{ developer_reply_form.video.label_tag }}
+                {{ developer_reply_form.video }}
+              </div>
+            </div>
+            <button class="btn btn-primary mt-3">개발자 답변 등록</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-body p-4 p-md-5">
+        <h2 class="section-title h4 mb-3">댓글</h2>
+        {% for comment in comments %}
+          <div class="comment-box">
+            <div class="d-flex justify-content-between gap-3">
+              <div>
+                <strong class="text-white">{{ comment.author.username }}</strong>
+                <span class="small text-muted">{{ comment.created_at|date:'Y-m-d H:i' }}</span>
+              </div>
+              <div class="d-flex gap-2 align-items-center">
+                {% if user.is_authenticated and user != comment.author %}
+                  <a class="small text-warning" href="{% url 'games:report_create' 'comment' comment.id %}">신고</a>
+                {% endif %}
+                {% if user == comment.author or user == feedback.game.developer %}
+                  <form method="post" action="{% url 'games:comment_delete' comment.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-link btn-sm p-0 small text-danger text-decoration-none" onclick="return confirm('댓글을 삭제할까요?')">삭제</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+            <p class="mb-0 mt-2 content-block">{{ comment.content|linebreaksbr }}</p>
+          </div>
+        {% empty %}
+          <p class="text-muted">아직 댓글이 없습니다.</p>
+        {% endfor %}
+        {% if user.is_authenticated %}
+          <form class="mt-3" method="post" action="{% url 'games:comment_create' feedback.id %}">
+            {% csrf_token %}
+            {{ comment_form.content }}
+            <button class="btn btn-dark mt-2">댓글 등록</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card sticky-lg-top side-card">
+      <div class="card-body p-4">
+        <div class="kicker mb-2">Developer Panel</div>
+        <h2 class="section-title h5">개발자 관리</h2>
+        <p class="small text-muted">게임 등록자만 피드백 처리 상태를 변경할 수 있습니다.</p>
+        {% if user == feedback.game.developer %}
+          <form method="post" action="{% url 'games:feedback_status' feedback.id %}">
+            {% csrf_token %}
+            {{ status_form.status }}
+            <button class="btn btn-outline-primary w-100 mt-2">상태 변경</button>
+          </form>
+        {% else %}
+          <div class="soft-panel p-3 small mb-0">현재 상태: <span class="badge badge-status-{{ feedback.status }}">{{ feedback.get_status_display }}</span></div>
+        {% endif %}
+        <hr>
+        <div class="small text-muted">
+          <div class="mb-1"><strong class="text-white">게임</strong> {{ feedback.game.title }}</div>
+          <div class="mb-1"><strong class="text-white">개발자</strong> {{ feedback.game.developer.username }}</div>
+          <div class="mb-1"><strong class="text-white">개발자 답변</strong> {{ developer_replies|length }}</div>
+          <div><strong class="text-white">공감 수</strong> {{ feedback.vote_count }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

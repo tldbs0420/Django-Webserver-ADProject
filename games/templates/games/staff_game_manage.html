@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}게임 관리{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">관리자 게임 관리</h1>
+    <p class="text-muted mb-0">슈퍼유저/스태프 계정은 등록된 모든 게임을 확인하고 수정·삭제할 수 있습니다.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-primary" href="{% url 'games:game_create' %}">게임 등록</a>
+    <a class="btn btn-outline-dark" href="/admin/games/game/">Django Admin에서 관리</a>
+  </div>
+</div>
+
+<form class="card card-body shadow-sm mb-3" method="get">
+  <div class="row g-2">
+    <div class="col-md-5">
+      <input class="form-control" type="text" name="kw" value="{{ kw }}" placeholder="게임명, 설명, 개발자 검색">
+    </div>
+    <div class="col-md-3">
+      <select class="form-select" name="visibility">
+        <option value="">전체 공개 상태</option>
+        <option value="public" {% if visibility == 'public' %}selected{% endif %}>공개</option>
+        <option value="private" {% if visibility == 'private' %}selected{% endif %}>비공개</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select class="form-select" name="sort">
+        <option value="latest" {% if sort == 'latest' %}selected{% endif %}>최신순</option>
+        <option value="title" {% if sort == 'title' %}selected{% endif %}>제목순</option>
+        <option value="developer" {% if sort == 'developer' %}selected{% endif %}>개발자순</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button class="btn btn-dark">검색</button>
+    </div>
+  </div>
+</form>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>게임</th>
+          <th>개발자</th>
+          <th>장르/플랫폼</th>
+          <th>상태</th>
+          <th>피드백</th>
+          <th>등록일</th>
+          <th class="text-end">관리</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for game in game_list %}
+          <tr>
+            <td>
+              <div class="fw-bold">{{ game.title }}</div>
+              <div class="small text-muted">{{ game.version|default:'버전 미지정' }}</div>
+            </td>
+            <td>{{ game.developer.username }}</td>
+            <td>{{ game.get_genre_display }} / {{ game.get_platform_display }}</td>
+            <td>
+              {% if game.is_public %}
+                <span class="badge text-bg-success">공개</span>
+              {% else %}
+                <span class="badge text-bg-secondary">비공개</span>
+              {% endif %}
+            </td>
+            <td>{{ game.feedback_count }}</td>
+            <td class="small text-muted">{{ game.created_at|date:'Y-m-d' }}</td>
+            <td class="text-end">
+              <div class="btn-group btn-group-sm">
+                <a class="btn btn-outline-primary" href="{% url 'games:game_detail' game.id %}">상세</a>
+                <a class="btn btn-outline-secondary" href="{% url 'games:game_modify' game.id %}">수정</a>
+                <form method="post" action="{% url 'games:staff_game_delete' game.id %}" onsubmit="return confirm('정말 이 게임과 연결된 피드백/리뷰를 모두 삭제할까요?');">
+                  {% csrf_token %}
+                  <button class="btn btn-outline-danger">삭제</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4">관리할 게임이 없습니다.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% include 'games/pagination.html' with page_obj=page_obj %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}삭제 확인{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-body p-4 p-md-5">
+        <div class="kicker mb-2 text-danger">Delete</div>
+        <h1 class="page-title h4 text-danger">정말 삭제하시겠습니까?</h1>
+        <p class="mb-4 text-muted">삭제 대상: <strong class="text-white">{{ object }}</strong></p>
+        <form method="post" class="d-flex gap-2">
+          {% csrf_token %}
+          <button class="btn btn-danger">삭제</button>
+          <a class="btn btn-outline-secondary" href="javascript:history.back()">취소</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

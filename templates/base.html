@@ -1,0 +1,78 @@
+{% load static %}
+{% load game_extras %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Game Feedback Hub{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark app-navbar sticky-top">
+  <div class="container-fluid px-3 px-lg-4">
+    <a class="navbar-brand fw-black d-flex align-items-center gap-2" href="{% url 'games:index' %}">
+      <span class="brand-mark">GF</span>
+      <span>Game Feedback Hub</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2 mt-3 mt-lg-0">
+        <li class="nav-item"><a class="nav-link" href="{% url 'games:index' %}">게임 목록</a></li>
+        {% if user.is_authenticated %}
+          <li class="nav-item"><a class="nav-link" href="{% url 'games:my_page' %}">마이페이지</a></li>
+          {% if user.profile.role == 'developer' %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'games:game_create' %}">게임 등록</a></li>
+          {% endif %}
+          {% if user.is_staff or user.is_superuser %}
+            <li class="nav-item"><a class="nav-link" href="/admin/">관리자 페이지</a></li>
+          {% endif %}
+          <li class="nav-item"><span class="navbar-text small">{{ user.username }} · {{ user|role_label }}</span></li>
+          <li class="nav-item"><a class="btn btn-outline-secondary btn-sm" href="{% url 'common:logout' %}">로그아웃</a></li>
+        {% else %}
+          <li class="nav-item"><a class="nav-link" href="{% url 'common:login' %}">로그인</a></li>
+          <li class="nav-item"><a class="btn btn-primary btn-sm" href="{% url 'common:signup' %}">회원가입</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+<main class="app-shell">
+  {% if messages %}
+    <div class="mb-4">
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block script %}{% endblock %}
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.clickable-card[data-href]').forEach(function (card) {
+      card.addEventListener('click', function (event) {
+        if (event.target.closest('a, button, input, textarea, select, label')) {
+          return;
+        }
+        window.location.href = card.dataset.href;
+      });
+      card.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          window.location.href = card.dataset.href;
+        }
+      });
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}게임 목록{% endblock %}
+{% block content %}
+<section class="hero rounded-4 p-4 p-md-5 mb-4 text-white">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-4 mb-4">
+    <div>
+      <div class="hero-kicker mb-2">Game Feedback Platform</div>
+      <h1 class="display-6 fw-bold mb-3">게임 피드백을<br class="d-none d-md-block">한 곳에서 관리하세요</h1>
+      <p class="lead mb-0 text-white-50">개발자는 게임을 등록하고, 플레이어는 버그·평가·밸런스 피드백을 남길 수 있습니다.</p>
+    </div>
+    <div>
+      {% if user.is_authenticated and user.profile.role == 'developer' %}
+        <a class="btn btn-primary btn-lg px-4" href="{% url 'games:game_create' %}">+ 게임 등록</a>
+      {% elif user.is_authenticated %}
+        <a class="btn btn-primary btn-lg px-4" href="#game-list">피드백 둘러보기</a>
+      {% else %}
+        <a class="btn btn-primary btn-lg px-4" href="{% url 'common:login' %}">로그인 후 시작</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-icon">🎮</div><div><strong>{{ total_games }}</strong><span>등록된 게임</span></div></div>
+    <div class="stat-card"><div class="stat-icon">💬</div><div><strong>{{ total_feedbacks }}</strong><span>전체 피드백</span></div></div>
+    <div class="stat-card"><div class="stat-icon">🐞</div><div><strong>{{ total_bugs }}</strong><span>버그 리포트</span></div></div>
+    <div class="stat-card"><div class="stat-icon">📈</div><div><strong>{{ total_reviews }}</strong><span>리뷰</span></div></div>
+  </div>
+</section>
+
+<form class="glass-card search-panel p-3 p-md-4 mb-4" method="get">
+  <input type="hidden" name="genre" value="{{ genre }}">
+  <div class="row g-2 align-items-center mb-3">
+    <div class="col-md-7">
+      <input type="text" class="form-control" name="kw" value="{{ kw }}" placeholder="게임명, 개발자 검색...">
+    </div>
+    <div class="col-md-3">
+      <select class="form-select" name="sort">
+        <option value="latest" {% if sort == 'latest' %}selected{% endif %}>최신순</option>
+        <option value="feedback" {% if sort == 'feedback' %}selected{% endif %}>피드백순</option>
+        <option value="review" {% if sort == 'review' %}selected{% endif %}>리뷰순</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button class="btn btn-dark">검색</button>
+    </div>
+  </div>
+  <div class="genre-filter d-flex flex-wrap gap-2">
+    <a class="genre-chip {% if not genre %}active{% endif %}" href="?kw={{ kw|urlencode }}&sort={{ sort }}">전체</a>
+    {% for value,label in genres %}
+      <a class="genre-chip {% if genre == value %}active{% endif %}" href="?genre={{ value }}&kw={{ kw|urlencode }}&sort={{ sort }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</form>
+
+<div id="game-list" class="row g-4">
+  {% for game in game_list %}
+    <div class="col-md-6 col-lg-4">
+      <a class="game-card-link" href="{% url 'games:game_detail' game.id %}" aria-label="{{ game.title }} 상세 보기">
+      <div class="card game-card h-100 overflow-hidden">
+        {% if game.image %}
+          <img src="{{ game.image.url }}" class="game-thumb" alt="{{ game.title }}">
+        {% else %}
+          <div class="game-thumb placeholder-thumb d-flex align-items-center justify-content-center">No Image</div>
+        {% endif %}
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <h2 class="h5 card-title mb-0 text-white">{{ game.title }}</h2>
+            <span class="badge badge-genre">{{ game.get_genre_display }}</span>
+          </div>
+          <p class="small text-muted mb-3">{{ game.get_platform_display }} · {{ game.version|default:'버전 미정' }} · 개발자 {{ game.developer.username }}</p>
+          <p class="card-text clamp-3 content-block">{{ game.description }}</p>
+        </div>
+        <div class="card-footer d-flex justify-content-between align-items-center px-4 py-3">
+          <span class="small text-muted">⭐ {{ game.average_rating }} · 피드백 {{ game.feedback_count }} · 버그 {{ game.bug_count }}</span>
+          <span class="small text-primary fw-bold">자세히 보기 →</span>
+        </div>
+      </div>
+      </a>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="glass-card text-center p-5 text-muted">등록된 게임이 없습니다.</div>
+    </div>
+  {% endfor %}
+</div>
+
+{% include 'games/pagination.html' with page_obj=page_obj %}
+{% endblock %}
